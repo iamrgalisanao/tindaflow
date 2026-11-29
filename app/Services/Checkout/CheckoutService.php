@@ -49,6 +49,7 @@ use App\Services\Inventory\StockDemandResolver;
 use App\Services\Inventory\StockLedger;
 use App\Services\Inventory\StockRules;
 use App\Services\InvoiceNumbering\InvoiceSeriesAllocator;
+use App\Services\Menu\MenuBackingProducts;
 use App\Services\Menu\MenuGroupPath;
 use App\Services\Menu\MenuPriceResolver;
 use App\Services\Overrides\CreditOverrideService;
@@ -332,7 +333,13 @@ final class CheckoutService
                 unitPrice: $spec['unit_price'],
                 lineDiscountAmount: Money::fromApiString($spec['line_discount']),
                 orderDiscountEligible: $spec['eligible'],
-                taxClassification: $taxRegistrationAssumed ? 'NON_VAT' : $spec['product']->tax_class,
+                taxClassification: match (true) {
+                    // A meal or add-on line (only these use a hidden product): it follows the store's registration on the sale
+                    // date, not the class stored when the menu item was made (ADR-016, amended 2026-11-29).
+                    $spec['product']->menu_hidden => MenuBackingProducts::taxClassUnder($taxRegistrationType),
+                    $taxRegistrationAssumed => 'NON_VAT',
+                    default => $spec['product']->tax_class,
+                },
             );
         }
 
@@ -344,7 +351,7 @@ final class CheckoutService
             // Sale line numbers are these specs' positions plus one. Say which item it is.
             $spec = $specs[$mismatch->lineNumber - 1];
 
-            throw $mismatch->forItem($spec['product']->id, $spec['name'], $spec['meal'] !== null);
+            throw $mismatch->forItem($spec['product']->id, $spec['name']);
         }
 
         // A discount -- line or order-level -- may only be applied by a user holding DISCOUNT_OVERRIDE

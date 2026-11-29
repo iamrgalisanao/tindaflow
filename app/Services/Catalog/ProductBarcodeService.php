@@ -144,7 +144,7 @@ final class ProductBarcodeService
 
     private function product(string $storeId, string $productId, bool $lock = false): Product
     {
-        $product = Product::where('store_id', $storeId)->when($lock, fn ($query) => $query->lockForUpdate())->find($productId);
+        $product = Product::where('store_id', $storeId)->where('menu_hidden', false)->when($lock, fn ($query) => $query->lockForUpdate())->find($productId);
 
         if ($product === null) {
             throw ProductNotFoundException::forId($productId);

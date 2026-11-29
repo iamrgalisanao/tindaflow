@@ -222,23 +222,78 @@ class MealCheckoutHttpTest extends PostgresSchemaTestCase
         $this->assertDatabaseCount('sales', 0);
     }
 
-    public function test_a_tax_class_refusal_names_the_add_on_that_has_the_wrong_class(): void
+    /** The store's registration becomes $type, leaving everything already saved as it is. */
+    private function registeredAs(array $w, string $type): void
+    {
+        DB::table('tax_registrations')->where('store_id', $w['storeId'])->update(['registration_type' => $type]);
+    }
+
+    public function test_meals_set_up_before_the_vat_registration_are_sold_as_vatable_once_it_applies(): void
+    {
+        $w = $this->world();
+        $this->registeredAs($w, 'NON_VAT');
+        $m = $this->menu($w);
+        $this->registeredAs($w, 'VAT');
+
+        $response = $this->sell($w, [$this->mealItem($m, $m['nilagaOption'], $m['wholeRice'])], '83.00')->assertStatus(201);
+
+        $response->assertJson(['tax_summary' => ['taxable_sales' => '74.11', 'vat_amount' => '8.89', 'non_vat_sales' => '0.00']]);
+        $this->assertSame('VATABLE', $response->json('items.0.tax_classification_snapshot'));
+        $this->assertSame('VATABLE', $response->json('items.1.tax_classification_snapshot'));
+    }
+
+    public function test_meals_set_up_under_vat_are_sold_as_non_vat_after_the_store_stops_being_vat_registered(): void
     {
         $w = $this->world();
         $m = $this->menu($w);
-        // The add-on is the second sale line of one cart item, so the name must follow the sale line, not the cart position.
-        $addOn = Product::findOrFail($m['wholeRice']->fresh()->addonProduct->id);
-        $addOn->forceFill(['tax_class' => 'NON_VAT'])->save();
+        $before = $this->sell($w, [$this->mealItem($m, $m['nilagaOption'], $m['wholeRice'])], '83.00')->assertStatus(201);
 
-        $response = $this->sell($w, [$this->mealItem($m, $m['nilagaOption'], $m['wholeRice'])], '83.00')
-            ->assertStatus(409)
+        $this->registeredAs($w, 'NON_VAT');
+        $after = $this->sell($w, [$this->mealItem($m, $m['nilagaOption'], $m['wholeRice'])], '83.00')->assertStatus(201);
+
+        $after->assertJson(['tax_summary' => ['taxable_sales' => '0.00', 'vat_amount' => '0.00', 'non_vat_sales' => '83.00']]);
+        $this->assertSame('NON_VAT', $after->json('items.0.tax_classification_snapshot'));
+        $this->assertSame('NON_VAT', $after->json('items.1.tax_classification_snapshot'));
+        // TAX-NV-005: the sale made before the change keeps what it was sold as.
+        $this->assertSame(
+            ['VATABLE', 'VATABLE'],
+            SaleItem::where('sale_id', $before->json('id'))->orderBy('line_number')->pluck('tax_classification_snapshot')->all(),
+        );
+        $this->assertSame('8.89', Sale::findOrFail($before->json('id'))->vat_amount);
+    }
+
+    public function test_a_future_dated_registration_does_not_change_how_meals_are_sold_until_it_starts(): void
+    {
+        $w = $this->world();
+        $m = $this->menu($w);
+        DB::table('tax_registrations')->where('store_id', $w['storeId'])->update(['effective_to' => now()->toDateString()]);
+        DB::table('tax_registrations')->insert([
+            'id' => (string) Str::uuid(), 'store_id' => $w['storeId'], 'registration_type' => 'NON_VAT',
+            'effective_from' => now()->addDay()->toDateString(), 'effective_to' => null,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $response = $this->sell($w, [$this->mealItem($m, $m['nilagaOption'])], '68.00')->assertStatus(201);
+
+        $this->assertSame('VATABLE', $response->json('items.0.tax_classification_snapshot'));
+    }
+
+    public function test_a_tax_class_refusal_after_a_meal_names_the_item_on_that_sale_line(): void
+    {
+        $w = $this->world();
+        $m = $this->menu($w);
+        // The meal is two sale lines, so the second cart item is the third sale line: the name must follow the sale line.
+        $w['product']->forceFill(['tax_class' => 'NON_VAT'])->save();
+
+        $response = $this->sell($w, [
+            $this->mealItem($m, $m['nilagaOption'], $m['wholeRice']),
+            ['product_id' => $w['product']->id, 'quantity' => '1'],
+        ], '999.00')->assertStatus(409)
             ->assertJsonPath('error.code', 'TAX_CLASSIFICATION_MISMATCH')
-            ->assertJsonPath('error.details.product_id', $addOn->id);
+            ->assertJsonPath('error.details.product_id', $w['product']->id)
+            ->assertJsonPath('error.details.product_name', $w['product']->name);
 
-        $this->assertStringContainsString('rice', strtolower($response->json('error.details.product_name')));
-        $this->assertStringNotContainsString('nilaga', strtolower($response->json('error.details.product_name')));
-        $this->assertStringContainsString('product screens cannot change', $response->json('error.message'));
-        $this->assertStringNotContainsString("check the item's tax class", $response->json('error.message'));
+        $this->assertStringContainsString("check the item's tax class", $response->json('error.message'));
         $this->assertDatabaseCount('sales', 0);
     }
 

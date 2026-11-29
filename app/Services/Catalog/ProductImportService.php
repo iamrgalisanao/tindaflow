@@ -26,6 +26,8 @@ use Throwable;
  *   done on the product form (ADR-017 slice C).
  * - Rows succeed or fail independently, each in its own savepoint. A problem with the file as a whole (no
  *   `sku` column, an unrecognised heading, not UTF-8, too large) is a 422 and nothing is read further.
+ * - A row whose SKU belongs to an item the menu manages (a hidden meal, add-on or dish stock product) fails: the export leaves
+ *   those out and the other product operations refuse them.
  * - Categories and brands are matched by name, case-insensitively; they are never created here.
  * - `$dryRun` runs everything and rolls it back, so the result reports exactly what a real import would do.
  *
@@ -222,6 +224,9 @@ final class ProductImportService
         $seenSkus[$sku] = $rowNumber;
 
         $existing = $this->productsBySku[$sku] ?? null;
+        if ($existing?->menu_hidden) {
+            return ['failed', "The SKU {$sku} belongs to an item the menu manages (a meal, add-on or dish stock record), which a product file cannot change. Remove this row."];
+        }
         $problems = [];
         $attributes = $this->attributes($cells, $existing, $problems);
 
