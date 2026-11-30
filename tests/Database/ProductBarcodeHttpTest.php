@@ -56,6 +56,18 @@ class ProductBarcodeHttpTest extends PostgresSchemaTestCase
         $this->scan($w, '4800000000017')->assertOk()->assertJson(['id' => $product->id]);
     }
 
+    public function test_an_item_the_menu_manages_cannot_be_given_barcodes(): void
+    {
+        $w = $this->world();
+        $hidden = Product::factory()->inactive()->create(['store_id' => $w['storeId'], 'menu_hidden' => true]);
+
+        $this->add($w, $hidden, 'HIDDEN-1')->assertStatus(404)->assertJsonPath('error.code', 'PRODUCT_NOT_FOUND');
+        $this->asUser($w['manager'])->getJson($this->url($hidden))->assertStatus(404);
+        $this->asUser($w['manager'])->deleteJson($this->url($hidden, '/'.Str::uuid()))->assertStatus(404);
+
+        $this->assertDatabaseCount('product_barcodes', 0);
+    }
+
     public function test_a_product_without_a_main_barcode_can_still_have_alternates(): void
     {
         $w = $this->world();

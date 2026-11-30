@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 
 /**
  * The hidden backing products of ADR-016 section 3: one per meal and one per add-on option, so a sale line (slice 1.3) has a
- * product for its foreign key, tax class and product reports. They are created `menu_hidden` (never on the till grid, in
+ * product for its foreign key and product reports (their tax class is not taken from it: see below). They are created `menu_hidden` (never on the till grid, in
  * search, in the product list or CSV, nor editable through the product API), not tracked in inventory, priced 0.00 (the real
  * price is a menu_prices row), and created INACTIVE so that, until the checkout learns to resolve meals, a client that names
  * one directly is refused as PRODUCT_INACTIVE instead of selling it at 0.00.
@@ -17,11 +17,10 @@ use Illuminate\Support\Str;
  * mode DAILY. The documented assumption "hidden products are untracked" therefore no longer holds: every inventory query that excludes `menu_hidden`
  * products, or filters on `track_inventory`, was reviewed in that slice (running stock views filter on stock mode RUNNING).
  *
- * The tax class follows the store's tax registration on the day the product is created (ADR-016 section 3: "tax class from the
- * store"): VATABLE for a VAT-registered store, NON_VAT for a NON_VAT one or when none is on file yet. The calculator refuses a
- * NON_VAT line in a VAT store (TAX-NV-002/003), so a fixed NON_VAT would make every meal unsellable there. Which classification
- * the client's meals finally carry is still open item 7 of docs/06-backend/canteen-build-plan.md; a store that changes its
- * registration type must re-classify these products like any other product.
+ * Meals and add-ons follow the store's tax registration (ADR-016 section 3, "tax class from the store"; confirmed by the owner,
+ * 2026-11-29): VATABLE for a VAT-registered store, NON_VAT otherwise. Checkout derives that for every sale from the registration
+ * in effect on the sale date ({@see taxClassUnder()}), so the `tax_class` stored on a hidden product here is never what a sale is
+ * taxed with: it is filled only because the column is required, and it goes stale when the registration changes.
  */
 final class MenuBackingProducts
 {
@@ -83,7 +82,13 @@ final class MenuBackingProducts
             ->where(fn ($query) => $query->whereNull('effective_to')->orWhere('effective_to', '>=', $today))
             ->pluck('registration_type');
 
-        return $types->count() === 1 && $types->first() === 'VAT' ? 'VATABLE' : 'NON_VAT';
+        return self::taxClassUnder($types->count() === 1 ? $types->first() : 'NON_VAT');
+    }
+
+    /** The tax class of a meal or add-on line in a sale made under this registration type. */
+    public static function taxClassUnder(string $taxRegistrationType): string
+    {
+        return $taxRegistrationType === 'VAT' ? 'VATABLE' : 'NON_VAT';
     }
 
     private function uniqueSku(string $storeId, string $prefix, string $name): string

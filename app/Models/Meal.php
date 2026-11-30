@@ -11,7 +11,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A sellable meal such as Standard Meal (ADR-016 section 2). It owns a hidden backing product (`menu_hidden`) that gives its
- * sale lines a product for the foreign key and tax class. Never deleted: hidden with `active = false`.
+ * sale lines a product for the foreign key. Their tax class follows the store's registration on the sale date. Never deleted:
+ * hidden with `active = false`.
  */
 class Meal extends Model
 {

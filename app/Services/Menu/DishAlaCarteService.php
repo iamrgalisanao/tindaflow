@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
  * dish's meals. The manager sets the prices; the system assumes none.
  *
  *   name   "<Dish> (ala carte)" unless the manager typed one;       sku  ALC-<code from the dish name>, unique per store (suffix -2, -3 ... on a clash)
- *   place  the menu group the manager picked (optional);            tax  the store's current class, like the meal backing products
+ *   place  the menu group the manager picked (optional);            tax  the store's class on the day it is made; it is an ordinary product, so a manager changes it afterwards
  *
  * IDEMPOTENT: a dish that already has a linked product (active or not) is reported as skipped (ALREADY_EXISTS) and left alone, so running the action twice, or two
  * managers running it at once (the dish rows are locked in id order), creates each item once. A dish that does not count daily stock is skipped

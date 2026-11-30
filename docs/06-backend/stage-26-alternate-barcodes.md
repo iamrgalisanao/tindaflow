@@ -23,7 +23,7 @@ alternates could not be used at all.
 | `productBarcodeCreate` | `POST /products/{productId}/barcodes` | `CATALOG_MANAGE` | body `{barcode}`; `201 ProductBarcode`; audited `PRODUCT_BARCODE_ADDED` |
 | `productBarcodeDelete` | `DELETE /products/{productId}/barcodes/{barcodeId}` | `CATALOG_MANAGE` | `204`, idempotent; audited `PRODUCT_BARCODE_REMOVED` |
 
-A product of another store is `PRODUCT_NOT_FOUND` on all three. `CATALOG_MANAGE` now gates 9 operations.
+A product of another store is `PRODUCT_NOT_FOUND` on all three, as is a hidden item the menu manages (added 2026-11-29). `CATALOG_MANAGE` now gates 9 operations.
 
 ## 3. Decisions
 

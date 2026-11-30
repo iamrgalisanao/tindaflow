@@ -266,6 +266,21 @@ class InventoryHttpTest extends PostgresSchemaTestCase
 
     // ---------------------------------------------------------------- access
 
+    public function test_stock_cannot_be_received_or_adjusted_for_an_item_the_menu_manages(): void
+    {
+        $s = $this->store();
+        $hidden = Product::factory()->create(['store_id' => $s['terminal']->store_id, 'track_inventory' => false, 'active' => false, 'menu_hidden' => true]);
+
+        foreach (['receipts' => 'PURCHASE_RECEIPT', 'adjustments' => 'STOCK_ADJUSTMENT_IN'] as $path => $type) {
+            $this->asUser($s['manager'], $s['enrollment'])->postJson("/api/v1/inventory/{$path}", [
+                'product_id' => $hidden->id, 'quantity' => '5', 'movement_type' => $type, 'reason' => 'Count',
+            ], $this->key())->assertStatus(404)->assertJsonPath('error.code', 'PRODUCT_NOT_FOUND');
+        }
+
+        $this->assertDatabaseCount('stock_movements', 0);
+        $this->assertDatabaseCount('stock_balances', 0);
+    }
+
     public function test_an_unauthenticated_request_cannot_record_stock(): void
     {
         $product = Product::factory()->create();

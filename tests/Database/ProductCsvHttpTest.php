@@ -141,6 +141,34 @@ class ProductCsvHttpTest extends PostgresSchemaTestCase
         }
     }
 
+    // ---------------------------------------------------------------- items the menu manages
+
+    public function test_a_file_cannot_change_or_recreate_an_item_the_menu_manages(): void
+    {
+        $admin = User::factory()->admin()->create();
+        // A meal's hidden product: left out of the export, but its SKU is easy to guess.
+        $hidden = $this->product($admin, [
+            'sku' => 'MEAL-STANDARD-MEAL', 'barcode' => null, 'name' => 'Standard Meal', 'selling_price' => '0.00',
+            'tax_class' => 'NON_VAT', 'track_inventory' => false, 'active' => false, 'menu_hidden' => true,
+        ]);
+        $before = $hidden->fresh()->getAttributes();
+        $csv = "sku,name,unit_of_measure,selling_price,tax_class,track_inventory,active\n".
+            "MEAL-STANDARD-MEAL,Renamed,pc,1.00,VATABLE,true,true\n".
+            "NEW-1,Biscuit,pc,9.00,VATABLE,true,true\n";
+
+        foreach ([true, false] as $dryRun) {
+            $result = $this->resultOf($this->importCsv($admin, $csv, $dryRun));
+
+            $this->assertSame([1, 0, 1], [$result['created'], $result['updated'], $result['failed']]);
+            $this->assertSame(2, $result['errors'][0]['row']);
+            $this->assertStringContainsString('menu', $result['errors'][0]['message']);
+            $this->assertSame($before, $hidden->fresh()->getAttributes());
+        }
+
+        $this->assertSame(1, Product::where('store_id', $admin->store_id)->where('sku', 'MEAL-STANDARD-MEAL')->count());
+        $this->assertSame(0, AuditEvent::where('entity_id', $hidden->id)->count());
+    }
+
     // ---------------------------------------------------------------- round trip
 
     public function test_an_exported_catalog_imports_straight_back_with_nothing_changed(): void

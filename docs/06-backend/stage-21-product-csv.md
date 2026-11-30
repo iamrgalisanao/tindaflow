@@ -42,7 +42,8 @@ note that `cost` is therefore visible to every signed-in role, exactly as it alr
 `{created, updated, unchanged, failed, errors: [{row, message}]}`. `row` is the row as a spreadsheet shows it
 (the heading is row 1).
 
-- **Matching:** SKU, exact, per store. A new SKU creates; an existing one updates.
+- **Matching:** SKU, exact, per store. A new SKU creates; an existing one updates. A SKU belonging to an item the menu
+  manages (a hidden meal, add-on or dish stock product) fails that row (added 2026-11-29, ADR-016 amendment).
 - **Columns:** only `sku` is always required. A column the file omits is left alone (so `sku,selling_price` is a
   bulk price update). A blank cell clears an optional field (`barcode`, `description`, `category`, `brand`,
   `cost`) and is an error for a required one. Blank `track_inventory`, `reorder_level` and `active` leave an

@@ -76,7 +76,8 @@ final class StockService
     /** @param  array<string, mixed>  $payload */
     private function perform(Terminal $terminal, User $actor, array $payload): OperationOutcome
     {
-        $product = Product::where('store_id', $terminal->store_id)->find($payload['product_id']);
+        // A meal's or add-on's hidden product is not stock; a dish's daily stock is entered through DailyStockService.
+        $product = Product::where('store_id', $terminal->store_id)->where('menu_hidden', false)->find($payload['product_id']);
         if ($product === null) {
             throw ProductNotFoundException::forId((string) $payload['product_id']);
         }

@@ -937,6 +937,9 @@ implication made explicit:
   (`tax_registration`), never defaulted.
 - `TaxClassification` (`VATABLE`|`VAT_EXEMPT`|`ZERO_RATED`|`NON_VAT`) is
   product-level, snapshotted onto `sale_item.tax_classification_snapshot`.
+  The exception is a meal or add-on line, which takes `VATABLE` or `NON_VAT`
+  from the registration in effect on the sale date (ADR-016, amended
+  2026-11-29).
 - **Confirmed explicitly in this pass:** a finalized `sale` **and its
   `invoice`** must never recompute historical tax using the store's
   *current* `tax_registration` — both the `sale_item` snapshots and the
