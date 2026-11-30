@@ -262,7 +262,7 @@ class MealCheckoutHttpTest extends PostgresSchemaTestCase
         $this->assertSame('8.89', Sale::findOrFail($before->json('id'))->vat_amount);
     }
 
-    public function test_a_future_dated_registration_does_not_change_how_meals_are_sold_until_it_starts(): void
+    public function test_a_future_dated_registration_changes_how_meals_are_sold_from_its_start_date_and_not_before(): void
     {
         $w = $this->world();
         $m = $this->menu($w);
@@ -273,9 +273,12 @@ class MealCheckoutHttpTest extends PostgresSchemaTestCase
             'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        $response = $this->sell($w, [$this->mealItem($m, $m['nilagaOption'])], '68.00')->assertStatus(201);
+        $before = $this->sell($w, [$this->mealItem($m, $m['nilagaOption'])], '68.00')->assertStatus(201);
+        $this->assertSame('VATABLE', $before->json('items.0.tax_classification_snapshot'));
 
-        $this->assertSame('VATABLE', $response->json('items.0.tax_classification_snapshot'));
+        $this->travel(1)->days(); // nothing is run or edited: the new registration simply starts
+        $after = $this->sell($w, [$this->mealItem($m, $m['nilagaOption'])], '68.00')->assertStatus(201);
+        $this->assertSame('NON_VAT', $after->json('items.0.tax_classification_snapshot'));
     }
 
     public function test_a_tax_class_refusal_after_a_meal_names_the_item_on_that_sale_line(): void

@@ -19,7 +19,7 @@ Background and the decisions behind this: `docs/06-backend/stage-23-production-r
 Needs Docker with the Compose plugin. Run everything from this `docker/` folder.
 
 1. **Settings.** `cp .env.example .env`, then fill in:
-   - `APP_KEY`: `docker run --rm -v "$PWD/..:/app" -w /app php:8.4-cli php artisan key:generate --show` (or run it anywhere you have the repo). **Back this up somewhere other than this machine**; without it every session and every enrolled terminal's credential becomes unreadable.
+   - `APP_KEY`: fill in everything else first, then run `docker compose build` and `docker compose run --rm --no-deps --entrypoint php app artisan key:generate --show`, and put the line it prints after `APP_KEY=`. (It uses the built image: a fresh copy of the repository has no PHP packages of its own.) **Back this up somewhere other than this machine**; without it every session and every enrolled terminal's credential becomes unreadable.
    - `DB_OWNER_PASSWORD` and `DB_PASSWORD`: two different long random passwords (`openssl rand -base64 24` twice). The first belongs to the owner, the second to the application's `tindaflow_app` role, which `migrate` creates. Leave `DB_USERNAME=tindaflow_app` as it is: the database rules are written for that exact name.
    - `APP_URL`: the HTTPS address terminals will use. `APP_TIMEZONE`: the store's zone (default `Asia/Manila`).
 2. **A certificate** in `certs/`, named `fullchain.pem` and `privkey.pem`. Cookies are `Secure`, so nobody can sign in over plain HTTP.

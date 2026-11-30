@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 
 /**
  * The hidden backing products of ADR-016 section 3: one per meal and one per add-on option, so a sale line (slice 1.3) has a
- * product for its foreign key, tax class and product reports. They are created `menu_hidden` (never on the till grid, in
+ * product for its foreign key and product reports (their tax class is not taken from it: see below). They are created `menu_hidden` (never on the till grid, in
  * search, in the product list or CSV, nor editable through the product API), not tracked in inventory, priced 0.00 (the real
  * price is a menu_prices row), and created INACTIVE so that, until the checkout learns to resolve meals, a client that names
  * one directly is refused as PRODUCT_INACTIVE instead of selling it at 0.00.
